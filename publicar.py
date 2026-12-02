@@ -42,6 +42,12 @@ def public_version(config):
         raise ValueError('A versão pública deve ser um inteiro: 16, 17, 18...')
     return match.group(1)
 
+def next_version_code(latest_code, config):
+    # O código público também precisa superar o de APKs de teste já instalados.
+    match=re.search(r'ciVersionCode"\)\.getOrElse\("([1-9][0-9]*)"\)',config)
+    if not match: raise ValueError('Projeto sem código mínimo de versão')
+    return max(65,latest_code+1,int(match.group(1)))
+
 def prepare_web(project, version, destination):
     ios=project/'ios'; web=ios/'dist'
     if not (ios/'package-lock.json').is_file(): raise ValueError('ZIP sem versão iPhone ou lockfile de testes')
@@ -69,7 +75,6 @@ def main():
     if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+',repo): raise ValueError('Repositório inválido')
     for name in ['GH_TOKEN','GEOAPIFY_API_KEY','BIPADO_SIGNING_KEY_B64']:
         if not os.environ.get(name): raise ValueError('Configure o segredo '+name)
-    code=max(65,latest(repo)+1)
     with tempfile.TemporaryDirectory(prefix='bipado-ci-') as work:
         temp=pathlib.Path(work);project=extract_source(ROOT/'projeto.zip',temp/'source')
         src=project/'app/src/main/java/br/com/leitorencomendas'
@@ -82,6 +87,7 @@ def main():
         prepare_web(project,version,ROOT/'web-dist')
         if already_published(repo,version,os.environ.get('GITHUB_SHA','')):
             print('Android já publicado neste commit; site preparado novamente.');return
+        code=next_version_code(latest(repo),config)
         # Key exists only in the runner temporary directory; do not print it.
         key=temp/'signature.jks';key.write_bytes(base64.b64decode(os.environ['BIPADO_SIGNING_KEY_B64'],validate=True));key.chmod(0o600)
         sdk=pathlib.Path(os.environ.get('ANDROID_HOME',os.environ.get('ANDROID_SDK_ROOT','')))
@@ -136,7 +142,7 @@ def main():
         manifest={'schema':1,'applicationId':PACKAGE,'versionCode':code,'versionName':version,'minSdk':26,'size':dest.stat().st_size,'sha256':hashlib.sha256(dest.read_bytes()).hexdigest(),'apkUrl':f'https://github.com/{repo}/releases/download/{tag}/{name}'}
         m=temp/'update.json';m.write_text(json.dumps(manifest,ensure_ascii=False,indent=2))
         # Draft first: phones cannot see partial or failed builds. Set latest only after all assets exist.
-        run(['gh','release','create',tag,str(dest),str(m),'--repo',repo,'--draft','--target',os.environ.get('GITHUB_SHA','main'),'--title',f'BIPADO DE ROTA VERSÃO {version}','--notes','VERSÃO '+version+': remove o mini mapa da edição dos endereços salvos no Android e iPhone. Digite o endereço, toque na sugestão e depois em CONFIRMAR para salvar. Mantém a correção do botão CONFIRMAR, os dados dos pacotes e a proteção contra conflitos. Atualize sem desinstalar.'])
+        run(['gh','release','create',tag,str(dest),str(m),'--repo',repo,'--draft','--target',os.environ.get('GITHUB_SHA','main'),'--title',f'BIPADO DE ROTA VERSÃO {version}','--notes','VERSÃO '+version+': permite editar o número do pacote na confirmação da leitura no Android, oculta pacotes pulados dos endereços salvos e fecha o teclado da busca sem apagar as sugestões. Atualize sem desinstalar.'])
         run(['gh','release','edit',tag,'--repo',repo,'--draft=false','--latest'])
         print('Release publicada:',tag)
 

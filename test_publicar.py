@@ -31,6 +31,12 @@ class JointPublishTests(unittest.TestCase):
   self.assertEqual(public_version('ciVersionName").getOrElse("20")'),'20')
   for value in ['20.1','V20','20-1','0']:
    with self.assertRaises(ValueError):public_version('ciVersionName").getOrElse("'+value+'")')
+ def test_next_version_code_can_update_test_and_production(self):
+  from publicar import next_version_code
+  config='ciVersionCode").getOrElse("105")'
+  self.assertEqual(next_version_code(95,config),105)
+  self.assertEqual(next_version_code(110,config),111)
+  with self.assertRaises(ValueError):next_version_code(95,'sem código')
  def test_web_mismatch(self):
   import json
   from publicar import prepare_web
