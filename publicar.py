@@ -55,10 +55,19 @@ def prepare_web(project, version, destination):
     if f"APP_VERSION = '{version}'" not in (web/'version.js').read_text() or f"APP_VERSION = '{version}'" not in (web/'sw.js').read_text(): raise ValueError('Cache iPhone com versão incorreta')
     for name in ['index.html','manifest.webmanifest','app.js','storage.js','core.js','updates.js','style.css','assets/apple-touch-icon.png']:
         if not (web/name).is_file(): raise ValueError('Arquivo iPhone ausente: '+name)
+    shared_map=web/'android-map'
+    shared_map.mkdir(exist_ok=True)
+    assets=project/'app/src/main/assets'
+    for file in ('route-map.html','route-map.js','route-map-style.json','leaflet.js','leaflet.css',
+                 'leaflet-rotate.js','leaflet-rotate.css','maplibre-gl.js','maplibre-gl.css',
+                 'leaflet-maplibre-gl.js','LEAFLET_LICENSE.txt','LEAFLET_ROTATE_LICENSE.txt',
+                 'MAPLIBRE_LEAFLET_LICENSE.txt','MAPLIBRE_LICENSE.txt'):
+        shutil.copy2(assets/file,shared_map/file)
     run(['npm','ci','--ignore-scripts','--no-audit','--no-fund'],cwd=ios)
     run(['npm','test'],cwd=ios)
     if destination.exists(): shutil.rmtree(destination)
     shutil.copytree(web,destination)
+
 
 def already_published(repo, version, commit):
     result=subprocess.run(['gh','release','view','v'+version,'--repo',repo,'--json','isDraft,targetCommitish'],capture_output=True,text=True)
@@ -142,7 +151,7 @@ def main():
         manifest={'schema':1,'applicationId':PACKAGE,'versionCode':code,'versionName':version,'minSdk':26,'size':dest.stat().st_size,'sha256':hashlib.sha256(dest.read_bytes()).hexdigest(),'apkUrl':f'https://github.com/{repo}/releases/download/{tag}/{name}'}
         m=temp/'update.json';m.write_text(json.dumps(manifest,ensure_ascii=False,indent=2))
         # Draft first: phones cannot see partial or failed builds. Set latest only after all assets exist.
-        run(['gh','release','create',tag,str(dest),str(m),'--repo',repo,'--draft','--target',os.environ.get('GITHUB_SHA','main'),'--title',f'BIPADO DE ROTA VERSÃO {version}','--notes','VERSÃO '+version+': botão Mapa da rota na tela inicial do iPhone, com paradas salvas, pacotes agrupados e edição da posição do pino. Atualize sem desinstalar.'])
+        run(['gh','release','create',tag,str(dest),str(m),'--repo',repo,'--draft','--target',os.environ.get('GITHUB_SHA','main'),'--title',f'BIPADO DE ROTA VERSÃO {version}','--notes','VERSÃO '+version+': mapa do iPhone usa a mesma interface de mapa do Android, com busca, detalhes, edição de pinos e confirmação de entrega. Atualize sem desinstalar.'])
         run(['gh','release','edit',tag,'--repo',repo,'--draft=false','--latest'])
         print('Release publicada:',tag)
 
