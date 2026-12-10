@@ -115,8 +115,16 @@ def main():
         for test in ['Geo_regressionKt','Address_parser_testKt','RegressionKt','Duplicate_regressionKt','Screenshot_replayKt','Update_regressionKt','Screen_layout_regressionKt','Manual_address_regressionKt','Capture_safety_regressionKt','Ocr_recall_regressionKt','Pricuma_postal_regressionKt','br.com.leitorencomendas.Frame_acquisition_regressionKt','br.com.leitorencomendas.Capture_recovery_regressionKt','Orphan_icon_regressionKt','Jt_number_regressionKt','Capture_locality_regressionKt','Duplicate_context_regressionKt','Route_name_regressionKt','Cidade_satelite_regressionKt','Saved_edit_regressionKt']:run(['java','-cp',str(tests)+os.pathsep+str(stdlib),test],cwd=project)
         # Test real Store + CSV code against an in-memory Android preference boundary.
         jsonjar=temp/'json-20240303.jar'
-        with urllib.request.urlopen('https://repo.maven.apache.org/maven2/org/json/json/20240303/json-20240303.jar',timeout=30) as response:
-            jsonjar.write_bytes(response.read())
+        jar_path='org/json/json/20240303/json-20240303.jar'
+        mirrors=('https://repo.maven.apache.org/maven2/', 'https://maven-central.storage-download.googleapis.com/maven2/')
+        for base in mirrors:
+            try:
+                with urllib.request.urlopen(base+jar_path,timeout=30) as response:
+                    jsonjar.write_bytes(response.read())
+                break
+            except OSError:
+                if base == mirrors[-1]:
+                    raise
         if hashlib.sha256(jsonjar.read_bytes()).hexdigest()!='3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed':
             raise ValueError('Dependência de testes inválida')
         storetests=temp/'store-tests.jar'
